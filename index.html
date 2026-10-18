@@ -744,7 +744,7 @@ ngayVeK = (lastDot.ngay_ve_khu === "—") ? "" : (lastDot.ngay_ve_khu || "");
                 document.getElementById('lbl-dot-num').innerText = nextNum;
                 fillDotFields(p, nextNum);
                 document.getElementById('p-trangthai').value = "Nằm viện";
-                showDotNotice(`🔄 Bệnh nhân đã kết thúc <b>đợt ${lastNum}</b> → tự chuyển sang <b>đợt ${nextNum}</b>, Ngày nhập trung tâm được giữ nguyên, chỉ cần nhập ngày nhập trạm xá và thông tin đợt mới. Muốn sửa đợt cũ: đổi số đợt về số tương ứng.`);
+                //showDotNotice(`🔄 Bệnh nhân đã kết thúc <b>đợt ${lastNum}</b> → tự chuyển sang <b>đợt ${nextNum}</b>, Ngày nhập trung tâm được giữ nguyên, chỉ cần nhập ngày nhập trạm xá và thông tin đợt mới. Muốn sửa đợt cũ: đổi số đợt về số tương ứng.`);
             } else {
                 // Đang điều trị -> sửa đúng đợt hiện tại
                 document.getElementById('p-sodot').value = lastNum;
