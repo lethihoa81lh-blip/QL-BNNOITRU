@@ -217,10 +217,7 @@ table.nl-tbl th, table.nl-tbl td{width:auto;min-width:0;max-width:none;white-spa
 /* Cột ghi chú rộng vừa phải */
 #nl-detail-body td:nth-child(5){min-width:120px}
 @media (max-width:480px){.nl-stat h5{font-size:8px}.nl-stat p{font-size:13px}}
-.stats-wrapper{grid-template-columns:repeat(6,minmax(0,1fr))}
 .sub-title{text-align:center;font-size:12px;color:#6c757d;margin:-6px 0 10px}
-.status-out{background:#d9f2f5;color:#00697a}
-@media (max-width:480px){.stats-wrapper{grid-template-columns:repeat(6,minmax(0,1fr));gap:3px}.stat-box{padding:6px 1px}.stat-box h4{font-size:7.5px}}
     </style>
 </head>
 <body>
@@ -253,10 +250,6 @@ table.nl-tbl th, table.nl-tbl td{width:auto;min-width:0;max-width:none;white-spa
         <div class="stat-box" id="filter-discharged" onclick="setFilter('Đã về')" style="border-left-color: #0081a7;">
             <h4>VỀ KHU</h4>
             <p id="discharged-patients">0</p>
-        </div>
-        <div class="stat-box" id="filter-out" onclick="setFilter('Xuất viện')" style="border-left-color: #e0a800;">
-            <h4>XUẤT VIỆN</h4>
-            <p id="out-patients">0</p>
         </div>
         <div class="stat-box" id="filter-transfer" onclick="setFilter('Chuyển viện')" style="border-left-color: #5b4bcf;">
             <h4>CHUYỂN VIỆN</h4>
@@ -439,7 +432,6 @@ Nữ: <span id="detail-age-nu">0</span>)
                 <select id="p-trangthai">
                     <option value="Nằm viện">Đang điều trị</option>
                     <option value="Chuyển viện">Chuyển viện</option>
-                    <option value="Xuất viện">Xuất viện</option>
                     <option value="Đã về">Về khu</option>
                 </select>
                 <div style="font-size:10px; color:#888; margin-top:2px;">Trạng thái tự đổi khi nhập ngày; bạn vẫn có thể chọn lại trước khi lưu.</div>
@@ -486,6 +478,7 @@ let searchText = "";
                 // Đảm bảo lấy đúng các key sạch của bảng ghi, tránh lặp bản ghi
                 Object.keys(data).forEach(key => {
                     if (data[key] && data[key].id) {
+                        if (data[key].trang_thai === "Xuất viện") data[key].trang_thai = "Nằm viện";
                         patientsData.push(data[key]);
                     }
                 });
@@ -528,7 +521,6 @@ let searchText = "";
             if(status === 'all') document.getElementById('filter-all').classList.add('active');
             else if(status === 'Nằm viện') document.getElementById('filter-treating').classList.add('active');
             else if(status === 'Đã về') document.getElementById('filter-discharged').classList.add('active');
-            else if(status === 'Xuất viện') document.getElementById('filter-out').classList.add('active');
             else if(status === 'Chuyển viện') document.getElementById('filter-transfer').classList.add('active');
 
             renderDashboard();
@@ -553,7 +545,6 @@ function formatStatus(status) {
             document.getElementById('treating-patients').innerText = treating;
             document.getElementById('discharged-patients').innerText = discharged;
             document.getElementById('transfer-patients').innerText = transferred;
-            document.getElementById('out-patients').innerText = patientsData.filter(p => p.trang_thai === "Xuất viện").length;
 
             // 2. Lọc danh sách theo trạng thái bấm chọn
            let dataToRender = patientsData;
@@ -587,7 +578,6 @@ if (searchText !== "") {
                 let badgeClass = "status-off";
                 if (p.trang_thai === "Nằm viện") badgeClass = "status-on";
                 else if (p.trang_thai === "Chuyển viện") badgeClass = "status-transfer";
-                else if (p.trang_thai === "Xuất viện") badgeClass = "status-out";
                 let adminActionButtons = isUserAdmin ? `
                     <button class="btn btn-edit" onclick="openEditModal(${p.id})">Sửa</button>
                     <button class="btn btn-delete" onclick="deletePatient(${p.id})">Xóa</button>
@@ -658,7 +648,7 @@ ngayVeK = (lastDot.ngay_ve_khu === "—") ? "" : (lastDot.ngay_ve_khu || "");
         function syncStatus() {
             const has = id => !isBlankDate(document.getElementById(id).value);
             document.getElementById('p-trangthai').value = has('p-vekhu') ? "Đã về"
-                : has('p-xuatvien') ? "Xuất viện"
+                : has('p-xuatvien') ? "Nằm viện"
                 : has('p-chuyenvien') ? "Chuyển viện" : "Nằm viện";
         }
 
