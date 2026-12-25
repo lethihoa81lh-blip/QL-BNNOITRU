@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Quản lý Bệnh nhân Nội trú</title>
+    <title>Quản lý đối tượng điều trị lưu trú</title>
     
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
@@ -217,11 +217,16 @@ table.nl-tbl th, table.nl-tbl td{width:auto;min-width:0;max-width:none;white-spa
 /* Cột ghi chú rộng vừa phải */
 #nl-detail-body td:nth-child(5){min-width:120px}
 @media (max-width:480px){.nl-stat h5{font-size:8px}.nl-stat p{font-size:13px}}
+.stats-wrapper{grid-template-columns:repeat(6,minmax(0,1fr))}
+.sub-title{text-align:center;font-size:12px;color:#6c757d;margin:-6px 0 10px}
+.status-out{background:#d9f2f5;color:#00697a}
+@media (max-width:480px){.stats-wrapper{grid-template-columns:repeat(6,minmax(0,1fr));gap:3px}.stat-box{padding:6px 1px}.stat-box h4{font-size:7.5px}}
     </style>
 </head>
 <body>
 
-    <h2>HỆ THỐNG QUẢN LÝ BỆNH NHÂN NỘI TRÚ</h2>
+    <h2>QUẢN LÝ ĐỐI TƯỢNG ĐIỀU TRỊ LƯU TRÚ TẠI PHÒNG Y TẾ</h2>
+    <div class="sub-title">Trung tâm Bảo trợ Xã hội Tân Hiệp</div>
 
     <div class="top-bar">
         <div>Quyền truy cập: <strong id="login-status" style="color: #0081a7;">Người xem (Khách)</strong></div>
@@ -246,8 +251,12 @@ table.nl-tbl th, table.nl-tbl td{width:auto;min-width:0;max-width:none;white-spa
             <p id="treating-patients">0</p>
         </div>
         <div class="stat-box" id="filter-discharged" onclick="setFilter('Đã về')" style="border-left-color: #0081a7;">
-            <h4>ĐÃ XUẤT VIỆN</h4>
+            <h4>VỀ KHU</h4>
             <p id="discharged-patients">0</p>
+        </div>
+        <div class="stat-box" id="filter-out" onclick="setFilter('Xuất viện')" style="border-left-color: #e0a800;">
+            <h4>XUẤT VIỆN</h4>
+            <p id="out-patients">0</p>
         </div>
         <div class="stat-box" id="filter-transfer" onclick="setFilter('Chuyển viện')" style="border-left-color: #5b4bcf;">
             <h4>CHUYỂN VIỆN</h4>
@@ -408,8 +417,16 @@ Nữ: <span id="detail-age-nu">0</span>)
                     <input type="text" id="p-nhapram" placeholder="DD/MM/YYYY hoặc —" />
                 </div>
                 <div class="form-group">
+                    <label>Ngày chuyển viện:</label>
+                    <input type="text" id="p-chuyenvien" placeholder="DD/MM/YYYY hoặc —" oninput="syncStatus()" />
+                </div>
+                <div class="form-group">
+                    <label>Ngày xuất viện:</label>
+                    <input type="text" id="p-xuatvien" placeholder="DD/MM/YYYY hoặc —" oninput="syncStatus()" />
+                </div>
+                <div class="form-group">
                     <label>Ngày về khu:</label>
-                    <input type="text" id="p-vekhu" placeholder="DD/MM/YYYY hoặc —" />
+                    <input type="text" id="p-vekhu" placeholder="DD/MM/YYYY hoặc —" oninput="syncStatus()" />
                 </div>
                 <div class="form-group">
                     <label>Ghi chú / Diễn biến điều trị:</label>
@@ -420,11 +437,13 @@ Nữ: <span id="detail-age-nu">0</span>)
             <div class="form-group">
                 <label>Trạng thái điều trị tổng thể:</label>
                 <select id="p-trangthai">
-                    <option value="Nằm viện">Nằm viện</option>
-                    <option value="Đã về">Đã về</option>
+                    <option value="Nằm viện">Đang điều trị</option>
                     <option value="Chuyển viện">Chuyển viện</option>
+                    <option value="Xuất viện">Xuất viện</option>
+                    <option value="Đã về">Về khu</option>
                 </select>
-                <div style="font-size:10px; color:#888; margin-top:2px;">Lưu ý: nếu để "Nằm viện"/"Đã về", hệ thống sẽ tự động xác định lại theo "Ngày về khu". Chỉ chọn "Chuyển viện" mới giữ nguyên trạng thái này khi lưu.</div>
+                <div style="font-size:10px; color:#888; margin-top:2px;">Trạng thái tự đổi khi nhập ngày; bạn vẫn có thể chọn lại trước khi lưu.</div>
+            </div>
             </div>
             
             <button class="btn" style="background-color: #28a745; color: white; width: 100%; padding: 8px; font-size: 13px; border-radius: 6px;" onclick="savePatient()">Lưu thông tin</button>
@@ -509,13 +528,14 @@ let searchText = "";
             if(status === 'all') document.getElementById('filter-all').classList.add('active');
             else if(status === 'Nằm viện') document.getElementById('filter-treating').classList.add('active');
             else if(status === 'Đã về') document.getElementById('filter-discharged').classList.add('active');
+            else if(status === 'Xuất viện') document.getElementById('filter-out').classList.add('active');
             else if(status === 'Chuyển viện') document.getElementById('filter-transfer').classList.add('active');
 
             renderDashboard();
         }
 function formatStatus(status) {
-    if (status === "Nằm viện") return "Đang ĐT";
-    if (status === "Đã về") return "Đã về";
+    if (status === "Nằm viện") return "Đang điều trị";
+    if (status === "Đã về") return "Về khu";
     if (status === "Chuyển viện") return "Chuyển viện";
     return status;
 }
@@ -533,6 +553,7 @@ function formatStatus(status) {
             document.getElementById('treating-patients').innerText = treating;
             document.getElementById('discharged-patients').innerText = discharged;
             document.getElementById('transfer-patients').innerText = transferred;
+            document.getElementById('out-patients').innerText = patientsData.filter(p => p.trang_thai === "Xuất viện").length;
 
             // 2. Lọc danh sách theo trạng thái bấm chọn
            let dataToRender = patientsData;
@@ -550,10 +571,10 @@ if (searchText !== "") {
             // 3. Cập nhật thống kê mở rộng (Theo danh sách lọc)
             let namFiltered = dataToRender.filter(p => p.gioi_tinh === "Nam").length;
             let nuFiltered = dataToRender.filter(p => p.gioi_tinh === "Nữ").length;
-            let tuoi60Filtered = dataToRender.filter(p => (2026 - p.nam_sinh) >= 60).length;
+            let tuoi60Filtered = dataToRender.filter(p => (new Date().getFullYear() - p.nam_sinh) >= 60).length;
 
-            let age60NamFiltered = dataToRender.filter(p => (2026 - p.nam_sinh) >= 60 && p.gioi_tinh === "Nam").length;
-            let age60NuFiltered = dataToRender.filter(p => (2026 - p.nam_sinh) >= 60 && p.gioi_tinh === "Nữ").length;
+            let age60NamFiltered = dataToRender.filter(p => (new Date().getFullYear() - p.nam_sinh) >= 60 && p.gioi_tinh === "Nam").length;
+            let age60NuFiltered = dataToRender.filter(p => (new Date().getFullYear() - p.nam_sinh) >= 60 && p.gioi_tinh === "Nữ").length;
 
             document.getElementById('stat-nam').innerText = namFiltered;
             document.getElementById('stat-nu').innerText = nuFiltered;
@@ -566,6 +587,7 @@ if (searchText !== "") {
                 let badgeClass = "status-off";
                 if (p.trang_thai === "Nằm viện") badgeClass = "status-on";
                 else if (p.trang_thai === "Chuyển viện") badgeClass = "status-transfer";
+                else if (p.trang_thai === "Xuất viện") badgeClass = "status-out";
                 let adminActionButtons = isUserAdmin ? `
                     <button class="btn btn-edit" onclick="openEditModal(${p.id})">Sửa</button>
                     <button class="btn btn-delete" onclick="deletePatient(${p.id})">Xóa</button>
@@ -621,7 +643,7 @@ ngayVeK = (lastDot.ngay_ve_khu === "—") ? "" : (lastDot.ngay_ve_khu || "");
         // Bệnh nhân đã kết thúc đợt gần nhất (đã về / chuyển viện / có ngày về khu)
         function isPatientDischarged(p) {
             const last = getLastDot(p);
-            return p.trang_thai !== "Nằm viện" || (last && !isBlankDate(last.ngay_ve_khu));
+            return p.trang_thai === "Đã về" || (last && !isBlankDate(last.ngay_ve_khu));
         }
 
         // Ngày nhập trung tâm là cố định cho cả hồ sơ: lấy từ đợt đầu tiên có ngày
@@ -633,7 +655,16 @@ ngayVeK = (lastDot.ngay_ve_khu === "—") ? "" : (lastDot.ngay_ve_khu || "");
             return "";
         }
 
+        function syncStatus() {
+            const has = id => !isBlankDate(document.getElementById(id).value);
+            document.getElementById('p-trangthai').value = has('p-vekhu') ? "Đã về"
+                : has('p-xuatvien') ? "Xuất viện"
+                : has('p-chuyenvien') ? "Chuyển viện" : "Nằm viện";
+        }
+
         function fillDotFields(p, dotNum) {
+            document.getElementById('p-chuyenvien').value = ((p.lich_su_dot || []).find(x => parseInt(x.dot) === dotNum) || {}).ngay_chuyen_vien || "";
+            document.getElementById('p-xuatvien').value = ((p.lich_su_dot || []).find(x => parseInt(x.dot) === dotNum) || {}).ngay_xuat_vien || "";
             const d = (p.lich_su_dot || []).find(x => parseInt(x.dot) === dotNum);
             // Đợt đã có -> hiện đúng dữ liệu đợt đó; đợt mới -> giữ lại ngày nhập trung tâm cũ
             document.getElementById('p-nhapam').value = d ? (d.ngay_nhap_ttam || "") : getCenterDate(p);
@@ -660,7 +691,7 @@ ngayVeK = (lastDot.ngay_ve_khu === "—") ? "" : (lastDot.ngay_ve_khu || "");
 
             const exists = (p.lich_su_dot || []).some(x => parseInt(x.dot) === numDot);
             fillDotFields(p, numDot);
-            if (!exists) document.getElementById('p-trangthai').value = "Nằm viện";
+            document.getElementById('p-trangthai').value = exists ? p.trang_thai : "Nằm viện";
             showDotNotice(exists
                 ? `Đang xem/sửa <b>đợt ${numDot}</b> đã có trong hồ sơ.`
                 : `<b>Đợt ${numDot}</b> là đợt mới — nhập thông tin đợt này.`);
@@ -677,6 +708,7 @@ ngayVeK = (lastDot.ngay_ve_khu === "—") ? "" : (lastDot.ngay_ve_khu || "");
                         <p><strong>Đợt điều trị số ${item.dot}</strong></p>
                         <p><span>Chẩn đoán:</span> ${item.chan_doan || '—'}</p>
                         <p><span>Ngày nhập trung tâm:</span> ${item.ngay_nhap_ttam || '—'} &nbsp;|&nbsp; <span>Nhập trạm xá:</span> ${item.ngay_nhap_ttram || '—'}</p>
+                        <p><span>Ngày chuyển viện:</span> ${item.ngay_chuyen_vien || '—'} &nbsp;|&nbsp; <span>Ngày xuất viện:</span> ${item.ngay_xuat_vien || '—'}</p>
                         <p><span>Ngày về khu:</span> ${item.ngay_ve_khu || '—'}</p>
                         <p><span>Ghi chú diễn biến:</span> ${item.ghi_chu || '—'}</p>
                     </div>
@@ -694,7 +726,7 @@ ngayVeK = (lastDot.ngay_ve_khu === "—") ? "" : (lastDot.ngay_ve_khu || "");
                 <p><span>Năm sinh / Giới tính:</span> ${p.nam_sinh} - ${p.gioi_tinh}</p>
                 <p><span>Số thẻ BHYT:</span> ${currentBHYT}</p>
                 <p><span>Tổng số đợt điều trị:</span> ${p.so_dot} đợt</p>
-                <p><span>Trạng thái tổng thể:</span> ${currentTrangThai}</p>
+                <p><span>Trạng thái tổng thể:</span> ${formatStatus(currentTrangThai)}</p>
                 <p style="margin-top:6px; border-top:1px dashed #ccc; padding-top:6px;">
                     <span>Lịch sử thời gian & diễn biến các đợt điều trị:</span>
                     <div style="margin-top:5px; max-height: 200px; overflow-y:auto;">${historyHTML}</div>
@@ -717,6 +749,8 @@ ngayVeK = (lastDot.ngay_ve_khu === "—") ? "" : (lastDot.ngay_ve_khu || "");
             document.getElementById('p-nhapam').value = "";
             document.getElementById('p-nhapram').value = "";
             document.getElementById('p-vekhu').value = "";
+            document.getElementById('p-chuyenvien').value = "";
+            document.getElementById('p-xuatvien').value = "";
             document.getElementById('p-chandoan').value = "";
             document.getElementById('p-ghichu').value = "";
             document.getElementById('p-trangthai').value = "Nằm viện";
@@ -751,7 +785,7 @@ ngayVeK = (lastDot.ngay_ve_khu === "—") ? "" : (lastDot.ngay_ve_khu || "");
                 document.getElementById('lbl-dot-num').innerText = lastNum;
                 fillDotFields(p, lastNum);
                 document.getElementById('p-trangthai').value = p.trang_thai;
-                showDotNotice(`Đang cập nhật <b>đợt ${lastNum}</b> (đang điều trị).`);
+                showDotNotice(`Đang cập nhật <b>đợt ${lastNum}</b>.`);
             }
 
             document.getElementById('formModal').style.display = 'flex';
@@ -768,12 +802,9 @@ const nhap_ram = document.getElementById('p-nhapram').value || "";
 const ve_khu = document.getElementById('p-vekhu').value.trim() || "";
 const chan_doan = document.getElementById('p-chandoan').value || "";
 
-// Trạng thái: nếu admin chọn thủ công "Chuyển viện" thì giữ nguyên,
-// ngược lại tự động xác định như cũ dựa vào Ngày về khu
-const trang_thai_chon = document.getElementById('p-trangthai').value;
-const trang_thai_tu_dong = (trang_thai_chon === "Chuyển viện")
-    ? "Chuyển viện"
-    : (ve_khu !== "" ? "Đã về" : "Nằm viện");
+const chuyen_vien = document.getElementById('p-chuyenvien').value.trim();
+const xuat_vien = document.getElementById('p-xuatvien').value.trim();
+const trang_thai_tu_dong = document.getElementById('p-trangthai').value;
             const ghi_chu = document.getElementById('p-ghichu').value || "";
 
             if(!ho_ten || isNaN(nam_sinh)) {
@@ -793,6 +824,7 @@ const trang_thai_tu_dong = (trang_thai_chon === "Chuyển viện")
                     const isNewDot = checkExistIdx === -1;
                     // Không xét ngày nhập trung tâm vì nó được điền sẵn từ đợt trước
                     const dotTrong = isBlankDate(nhap_ram) && isBlankDate(ve_khu)
+                                     && isBlankDate(chuyen_vien) && isBlankDate(xuat_vien)
                                      && !chan_doan.trim() && !ghi_chu.trim();
 
                     let trangThaiMoi = oldRecord.trang_thai;
@@ -804,6 +836,8 @@ const trang_thai_tu_dong = (trang_thai_chon === "Chuyển viện")
                             chan_doan: chan_doan,
                             ngay_nhap_ttam: nhap_am,
                             ngay_nhap_ttram: nhap_ram,
+                            ngay_chuyen_vien: chuyen_vien,
+                            ngay_xuat_vien: xuat_vien,
                             ngay_ve_khu: ve_khu,
                             ghi_chu: ghi_chu
                         };
@@ -846,6 +880,8 @@ const trang_thai_tu_dong = (trang_thai_chon === "Chuyển viện")
                             chan_doan: chan_doan,
                             ngay_nhap_ttam: isBlankDate(nhap_am) ? getCenterDate(dup) : nhap_am,
                             ngay_nhap_ttram: nhap_ram,
+                            ngay_chuyen_vien: chuyen_vien,
+                            ngay_xuat_vien: xuat_vien,
                             ngay_ve_khu: ve_khu,
                             ghi_chu: ghi_chu
                         }];
@@ -873,7 +909,9 @@ const trang_thai_tu_dong = (trang_thai_chon === "Chuyển viện")
                     chan_doan: chan_doan,
                     ngay_nhap_ttam: nhap_am,
                     ngay_nhap_ttram: nhap_ram,
-                    ngay_ve_khu: ve_khu,
+                    ngay_chuyen_vien: chuyen_vien,
+                            ngay_xuat_vien: xuat_vien,
+                            ngay_ve_khu: ve_khu,
                     ghi_chu: ghi_chu
                 }];
 
@@ -931,9 +969,11 @@ const trang_thai_tu_dong = (trang_thai_chon === "Chuyển viện")
             "Giới tính": p.gioi_tinh,
             "Nhập TT": dot.ngay_nhap_ttam || "",
             "Nhập TX": dot.ngay_nhap_ttram || "",
+            "Ngày chuyển viện": dot.ngay_chuyen_vien || "",
+            "Ngày xuất viện": dot.ngay_xuat_vien || "",
             "Ngày về khu": dot.ngay_ve_khu || "",
             "Chẩn đoán": dot.chan_doan || "",
-            "Trạng thái": p.trang_thai
+            "Trạng thái": formatStatus(p.trang_thai)
         };
 
     });
