@@ -7,7 +7,7 @@
     
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
     <style>
         * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 0; }
         body { padding: 15px; background-color: #f4f7f6; max-width: 1200px; margin: 0 auto; }
@@ -223,7 +223,7 @@ table.nl-tbl th, table.nl-tbl td{width:auto;min-width:0;max-width:none;white-spa
 <body>
 
     <h2>QUẢN LÝ ĐỐI TƯỢNG ĐIỀU TRỊ LƯU TRÚ TẠI PHÒNG Y TẾ</h2>
-    <div class="sub-title"><strong><em>Trung tâm Bảo trợ Xã hội Tân Hiệp</em></strong></div>
+    <div class="sub-title">Trung tâm Bảo trợ Xã hội Tân Hiệp</div>
 
     <div class="top-bar">
         <div>Quyền truy cập: <strong id="login-status" style="color: #0081a7;">Người xem (Khách)</strong></div>
@@ -936,44 +936,70 @@ const trang_thai_tu_dong = document.getElementById('p-trangthai').value;
             document.getElementById(modalId).style.display = 'none';
         }
 
-        function exportDangDieuTri() {
-
-    const data = patientsData.filter(p => p.trang_thai === "Nằm viện");
-
-    if (data.length === 0) {
-        alert("Không có bệnh nhân đang điều trị.");
+function exportDangDieuTri() {
+    const noiTru = patientsData.filter(p => p.trang_thai === "Nằm viện");
+    const namVien = patientsData.filter(p => p.trang_thai === "Chuyển viện");
+    if (!noiTru.length && !namVien.length) {
+        alert("Không có bệnh nhân để xuất.");
         return;
     }
 
-    const excelData = data.map((p, index) => {
+    const d = new Date();
+    const hai = n => String(n).padStart(2, "0");
+    const ngay = hai(d.getDate()) + "/" + hai(d.getMonth() + 1) + "/" + d.getFullYear();
 
-        let dot = p.lich_su_dot && p.lich_su_dot.length
-            ? p.lich_su_dot[p.lich_su_dot.length - 1]
-            : {};
+    const rows = [], merges = [], styles = [], heights = [];
+    const vien = { style: "thin", color: { rgb: "000000" } };
+    const khung = { top: vien, bottom: vien, left: vien, right: vien };
+    const chu = (them) => Object.assign({ name: "Times New Roman", sz: 12 }, them);
 
-        return {
-            "STT": index + 1,
-            "Họ và tên": p.ho_ten,
-            "Năm sinh": p.nam_sinh,
-            "Giới tính": p.gioi_tinh,
-            "Nhập TT": dot.ngay_nhap_ttam || "",
-            "Nhập TX": dot.ngay_nhap_ttram || "",
-            "Ngày chuyển viện": dot.ngay_chuyen_vien || "",
-            "Ngày xuất viện": dot.ngay_xuat_vien || "",
-            "Ngày về khu": dot.ngay_ve_khu || "",
-            "Chẩn đoán": dot.chan_doan || "",
-            "Trạng thái": formatStatus(p.trang_thai)
-        };
+    function tieuDe(text, size) {
+        const r = rows.length;
+        rows.push([text, "", "", "", ""]);
+        merges.push({ s: { r: r, c: 0 }, e: { r: r, c: 4 } });
+        styles[r] = () => ({ font: chu({ bold: true, sz: size }), alignment: { horizontal: "center", vertical: "center" } });
+        heights[r] = { hpt: 24 };
+    }
 
+    function bang(list) {
+        const h = rows.length;
+        rows.push(["STT", "Họ và tên", "Giới tính", "Ngày nhập TX", "Chẩn đoán"]);
+        styles[h] = () => ({ font: chu({ bold: true }), border: khung, fill: { fgColor: { rgb: "D9D9D9" } },
+            alignment: { horizontal: "center", vertical: "center", wrapText: true } });
+        const data = list.length ? list : [null];
+        data.forEach((p, i) => {
+            const dot = (p && getLastDot(p)) || {};
+            styles[rows.length] = c => ({ font: chu(), border: khung,
+                alignment: { horizontal: (c === 1 || c === 4) ? "left" : "center", vertical: "center", wrapText: true } });
+            rows.push(p ? [i + 1, p.ho_ten, p.gioi_tinh, dot.ngay_nhap_ttram || "", dot.chan_doan || ""]
+                        : ["", "Không có", "", "", ""]);
+        });
+    }
+
+    tieuDe("DANH SÁCH BỆNH NHÂN NỘI TRÚ NGÀY " + ngay, 14);
+    rows.push([]);
+    bang(noiTru);
+    rows.push([]);
+    tieuDe("BỆNH NHÂN NẰM VIỆN", 13);
+    bang(namVien);
+
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    styles.forEach((kieu, r) => {
+        if (!kieu) return;
+        for (let c = 0; c < 5; c++) {
+            const o = XLSX.utils.encode_cell({ r: r, c: c });
+            if (!ws[o]) ws[o] = { t: "s", v: "" };
+            ws[o].s = kieu(c);
+        }
     });
-
-    const ws = XLSX.utils.json_to_sheet(excelData);
+    ws["!merges"] = merges;
+    ws["!rows"] = heights;
+    ws["!cols"] = [{ wch: 5 }, { wch: 26 }, { wch: 9 }, { wch: 14 }, { wch: 34 }];
+    ws["!margins"] = { left: 0.4, right: 0.3, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 };
 
     const wb = XLSX.utils.book_new();
-
-    XLSX.utils.book_append_sheet(wb, ws, "Dang dieu tri");
-
-    XLSX.writeFile(wb, "Danh_sach_dang_dieu_tri.xlsx");
+    XLSX.utils.book_append_sheet(wb, ws, "Noi tru");
+    XLSX.writeFile(wb, "Danh_sach_noi_tru_" + ngay.replace(/\//g, "-") + ".xlsx");
 }
 function searchPatient() {
     searchText = document.getElementById('search-name')
