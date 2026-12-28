@@ -953,30 +953,46 @@ function exportDangDieuTri() {
     const khung = { top: vien, bottom: vien, left: vien, right: vien };
     const chu = (them) => Object.assign({ name: "Times New Roman", sz: 12 }, them);
 
-    function tieuDe(text, size) {
+    function tieuDe(text, size, italic) {
         const r = rows.length;
-        rows.push([text, "", "", "", ""]);
-        merges.push({ s: { r: r, c: 0 }, e: { r: r, c: 4 } });
-        styles[r] = () => ({ font: chu({ bold: true, sz: size }), alignment: { horizontal: "center", vertical: "center" } });
-        heights[r] = { hpt: 24 };
+        rows.push([text, "", "", "", "", ""]);
+        merges.push({ s: { r: r, c: 0 }, e: { r: r, c: 5 } });
+        styles[r] = () => ({
+            font: chu({ bold: !italic, italic: !!italic, sz: size }),
+            alignment: { horizontal: "center", vertical: "center" }
+        });
+        heights[r] = { hpt: italic ? 18 : 24 };
     }
 
     function bang(list) {
         const h = rows.length;
-        rows.push(["STT", "Họ và tên", "Giới tính", "Ngày nhập TX", "Chẩn đoán"]);
-        styles[h] = () => ({ font: chu({ bold: true }), border: khung, fill: { fgColor: { rgb: "D9D9D9" } },
-            alignment: { horizontal: "center", vertical: "center", wrapText: true } });
+        rows.push(["STT", "Họ và tên", "Năm sinh", "Giới tính", "Ngày nhập TX", "Chẩn đoán"]);
+        styles[h] = () => ({
+            font: chu({ bold: true }),
+            border: khung,
+            fill: { fgColor: { rgb: "D9D9D9" } },
+            alignment: { horizontal: "center", vertical: "center", wrapText: true }
+        });
         const data = list.length ? list : [null];
         data.forEach((p, i) => {
             const dot = (p && getLastDot(p)) || {};
-            styles[rows.length] = c => ({ font: chu(), border: khung,
-                alignment: { horizontal: (c === 1 || c === 4) ? "left" : "center", vertical: "center", wrapText: true } });
-            rows.push(p ? [i + 1, p.ho_ten, p.gioi_tinh, dot.ngay_nhap_ttram || "", dot.chan_doan || ""]
-                        : ["", "Không có", "", "", ""]);
+            styles[rows.length] = c => ({
+                font: chu(),
+                border: khung,
+                alignment: {
+                    horizontal: (c === 1 || c === 5) ? "left" : "center",
+                    vertical: "center",
+                    wrapText: true
+                }
+            });
+            rows.push(p
+                ? [i + 1, p.ho_ten, p.nam_sinh || "", p.gioi_tinh, dot.ngay_nhap_ttram || "", dot.chan_doan || ""]
+                : ["", "Không có", "", "", "", ""]);
         });
     }
 
-    tieuDe("DANH SÁCH BỆNH NHÂN NỘI TRÚ NGÀY " + ngay, 14);
+    tieuDe("DANH SÁCH BỆNH NHÂN NỘI TRÚ", 14);
+    tieuDe("Ngày " + ngay, 12, true);
     rows.push([]);
     bang(noiTru);
     rows.push([]);
@@ -986,7 +1002,7 @@ function exportDangDieuTri() {
     const ws = XLSX.utils.aoa_to_sheet(rows);
     styles.forEach((kieu, r) => {
         if (!kieu) return;
-        for (let c = 0; c < 5; c++) {
+        for (let c = 0; c < 6; c++) {
             const o = XLSX.utils.encode_cell({ r: r, c: c });
             if (!ws[o]) ws[o] = { t: "s", v: "" };
             ws[o].s = kieu(c);
@@ -994,7 +1010,7 @@ function exportDangDieuTri() {
     });
     ws["!merges"] = merges;
     ws["!rows"] = heights;
-    ws["!cols"] = [{ wch: 5 }, { wch: 26 }, { wch: 9 }, { wch: 14 }, { wch: 34 }];
+    ws["!cols"] = [{ wch: 5 }, { wch: 26 }, { wch: 10 }, { wch: 9 }, { wch: 14 }, { wch: 34 }];
     ws["!margins"] = { left: 0.4, right: 0.3, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 };
 
     const wb = XLSX.utils.book_new();
