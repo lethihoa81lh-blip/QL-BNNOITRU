@@ -949,9 +949,9 @@ function exportDangDieuTri() {
     const ngay = hai(d.getDate()) + "/" + hai(d.getMonth() + 1) + "/" + d.getFullYear();
 
     const rows = [], merges = [], styles = [], heights = [];
-    const vien = { style: "thin", color: { rgb: "000000" } };
-    const khung = { top: vien, bottom: vien, left: vien, right: vien };
-    const chu = (them) => Object.assign({ name: "Times New Roman", sz: 12 }, them);
+    const vienNgoai = { style: "thin", color: { rgb: "000000" } }; // Viền ngoài đậm đen
+    const vienTrong = { style: "thin", color: { rgb: "A6A6A6" } }; // Kẻ trong nhạt xám
+    const chu = (them) => Object.assign({ name: "Times New Roman", sz: 11 }, them);
 
     function tieuDe(text, size, italic) {
         const r = rows.length;
@@ -967,20 +967,31 @@ function exportDangDieuTri() {
     function bang(list) {
         const h = rows.length;
         rows.push(["STT", "Họ và tên", "Năm sinh", "Giới tính", "Ngày nhập TX", "Chẩn đoán"]);
-        heights[h] = { hpt: 19 }; // <-- 19: độ cao dòng tiêu đề cột (STT, Họ tên...)
-        styles[h] = () => ({
+        heights[h] = { hpt: 19 }; // <-- 19: độ cao dòng tiêu đề cột
+        styles[h] = c => ({
             font: chu({ bold: true }),
-            border: khung,
+            border: {
+                top: vienNgoai,
+                bottom: vienNgoai,
+                left: c === 0 ? vienNgoai : vienTrong,
+                right: c === 5 ? vienNgoai : vienTrong
+            },
             fill: { fgColor: { rgb: "D9D9D9" } },
             alignment: { horizontal: "center", vertical: "center", wrapText: true }
         });
         const data = list.length ? list : [null];
         data.forEach((p, i) => {
             const dot = (p && getLastDot(p)) || {};
+            const isLast = i === data.length - 1;
             heights[rows.length] = { hpt: 17 }; // <-- 17: độ cao mỗi dòng bệnh nhân
             styles[rows.length] = c => ({
                 font: chu(),
-                border: khung,
+                border: {
+                    top: vienTrong,
+                    bottom: isLast ? vienNgoai : vienTrong,
+                    left: c === 0 ? vienNgoai : vienTrong,
+                    right: c === 5 ? vienNgoai : vienTrong
+                },
                 alignment: {
                     horizontal: (c === 1 || c === 5) ? "left" : "center",
                     vertical: "center",
@@ -992,6 +1003,7 @@ function exportDangDieuTri() {
                 : ["", "Không có", "", "", "", ""]);
         });
     }
+
     tieuDe("DANH SÁCH BỆNH NHÂN NỘI TRÚ", 14);
     tieuDe("Ngày " + ngay, 12, true);
     rows.push([]);
@@ -1011,8 +1023,10 @@ function exportDangDieuTri() {
     });
     ws["!merges"] = merges;
     ws["!rows"] = heights;
-    ws["!cols"] = [{ wch: 5 }, { wch: 26 }, { wch: 10 }, { wch: 9 }, { wch: 14 }, { wch: 34 }];
-    ws["!margins"] = { left: 0.4, right: 0.3, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 };
+    // Tổng 85 ký tự -> vừa gọn khổ giấy A4 dọc
+    ws["!cols"] = [{ wch: 5 }, { wch: 22 }, { wch: 9 }, { wch: 8 }, { wch: 13 }, { wch: 28 }];
+    ws["!margins"] = { left: 0.3, right: 0.3, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 };
+    ws["!pageSetup"] = { paperSize: 9, orientation: "portrait", fitToWidth: 1, fitToHeight: 0 };
 
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Noi tru");
