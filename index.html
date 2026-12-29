@@ -961,12 +961,13 @@ function exportDangDieuTri() {
             font: chu({ bold: !italic, italic: !!italic, sz: size }),
             alignment: { horizontal: "center", vertical: "center" }
         });
-        heights[r] = { hpt: italic ? 18 : 24 };
+        heights[r] = { hpt: italic ? 16 : 20 }; // <-- 16: dòng Ngày, 20: dòng Tiêu đề lớn
     }
 
     function bang(list) {
         const h = rows.length;
         rows.push(["STT", "Họ và tên", "Năm sinh", "Giới tính", "Ngày nhập TX", "Chẩn đoán"]);
+        heights[h] = { hpt: 19 }; // <-- 19: độ cao dòng tiêu đề cột (STT, Họ tên...)
         styles[h] = () => ({
             font: chu({ bold: true }),
             border: khung,
@@ -976,6 +977,7 @@ function exportDangDieuTri() {
         const data = list.length ? list : [null];
         data.forEach((p, i) => {
             const dot = (p && getLastDot(p)) || {};
+            heights[rows.length] = { hpt: 17 }; // <-- 17: độ cao mỗi dòng bệnh nhân
             styles[rows.length] = c => ({
                 font: chu(),
                 border: khung,
@@ -990,8 +992,6 @@ function exportDangDieuTri() {
                 : ["", "Không có", "", "", "", ""]);
         });
     }
-
-    tieuDe("DANH SÁCH BỆNH NHÂN NỘI TRÚ", 14);
     tieuDe("Ngày " + ngay, 12, true);
     rows.push([]);
     bang(noiTru);
