@@ -1235,5 +1235,136 @@ function searchPatient() {
     nlRender();
 })();
 </script>
+<!-- ===== SỔ BÁO CÁO QUÂN SỐ (khối riêng, chỉ đọc danh sách bệnh nhân) ===== -->
+<style>
+.stats-wrapper{grid-template-columns:repeat(6,minmax(0,1fr))}
+.bc-box{display:flex;align-items:center;justify-content:center;border-left-color:#e0a800}
+@media (max-width:480px){.stats-wrapper{grid-template-columns:repeat(6,minmax(0,1fr));gap:3px}.stat-box{padding:6px 1px}.stat-box h4{font-size:7.5px}}
+#bc-table{overflow-x:auto;margin-bottom:8px}
+#bc-table table{width:100%;table-layout:fixed}
+#bc-table th,#bc-table td{width:auto;min-width:0;max-width:none;text-align:center;padding:5px 3px;white-space:normal}
+</style>
+<script>
+(function () {
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    const hai = n => String(n).padStart(2, '0');
+    const homNay = () => { const d = new Date(); return d.getFullYear() + '-' + hai(d.getMonth() + 1) + '-' + hai(d.getDate()); };
+    const vn = iso => iso.split('-').reverse().join('/');
+    let so = {};
+
+    document.querySelector('.stats-wrapper').insertAdjacentHTML('beforeend',
+        '<div class="stat-box bc-box" id="bc-box"><h4>SỔ BÁO CÁO</h4></div>');
+    $('nl-panel').insertAdjacentHTML('afterend', `
+    <div class="nl-panel" id="bc-panel">
+        <div class="nl-sub" style="margin-top:0;text-align:center">BÁO CÁO QUÂN SỐ Y TẾ</div>
+        <div class="nl-grid">
+            <div><label>🔍 Tìm theo ngày</label><input type="date" id="bc-date"></div>
+            <div><label>&nbsp;</label><button type="button" class="nl-btn cancel" id="bc-today" style="margin:0">Hôm nay</button></div>
+            <div><label>Người báo cáo</label><input type="text" id="bc-nguoi"></div>
+            <div style="grid-column:1/-1"><label>Ghi chú</label><input type="text" id="bc-note"></div>
+        </div>
+        <label style="font-size:12px;display:block;margin-bottom:6px"><input type="checkbox" id="bc-gom" checked> Tổng quân số gồm cả người chuyển viện</label>
+        <div id="bc-table"></div>
+        <button class="nl-btn add" type="button" id="bc-save">Lưu vào sổ</button>
+        <button class="nl-btn exp" type="button" id="bc-excel" style="float:right">Xuất Excel</button>
+        <div style="clear:both"></div>
+        <div class="nl-sub">Các ngày đã lưu (bấm để xem lại)</div>
+        <div id="bc-list"></div>
+    </div>`);
+
+    // Đếm: [tổng, nam, nữ, tổng ≥60, nam ≥60, nữ ≥60]
+    function dem(list) {
+        const nam = l => l.filter(p => p.gioi_tinh === 'Nam').length;
+        const nu = l => l.filter(p => p.gioi_tinh === 'Nữ').length;
+        const gia = list.filter(p => new Date().getFullYear() - p.nam_sinh >= 60);
+        return [list.length, nam(list), nu(list), gia.length, nam(gia), nu(gia)];
+    }
+    // Ngày đã lưu thì hiện số đã lưu, ngày hôm nay chưa lưu thì tính từ danh sách
+    function soLieu() {
+        const ngay = $('bc-date').value;
+        if (so[ngay]) return so[ngay];
+        if (ngay !== homNay()) return null;
+        const bv = patientsData.filter(p => p.trang_thai === 'Chuyển viện');
+        const tong = patientsData.filter(p => p.trang_thai === 'Nằm viện').concat($('bc-gom').checked ? bv : []);
+        return { tong: dem(tong), bv: dem(bv) };
+    }
+    const DAU1 = ['Tổng quân số', 'Nam', 'Nữ', 'Tổng trên 60t', 'Nam', 'Nữ'];
+    const DAU2 = ['Giường lưu bệnh viện', 'Nam', 'Nữ', 'Tổng trên 60t', 'Nam', 'Nữ'];
+    function ve() {
+        const d = soLieu();
+        const hang = (a, t) => '<tr>' + a.map(x => `<${t}>${x}</${t}>`).join('') + '</tr>';
+        $('bc-table').innerHTML = d
+            ? '<table>' + hang(DAU1, 'th') + hang(d.tong, 'td') + hang(DAU2, 'th') + hang(d.bv, 'td') + '</table>'
+            : '<p style="font-size:12px">Ngày này chưa lưu báo cáo.</p>';
+        $('bc-list').innerHTML = Object.keys(so).sort().reverse().slice(0, 31)
+            .map(k => `<button type="button" class="nl-btn cancel" style="margin:2px" data-ngay="${esc(k)}">${esc(vn(k))}</button>`).join('');
+    }
+    function chonNgay(ngay) {
+        $('bc-date').value = ngay;
+        const d = so[ngay] || {};
+        $('bc-note').value = d.ghi_chu || '';
+        if (d.nguoi) $('bc-nguoi').value = d.nguoi;
+        ve();
+    }
+
+    $('bc-box').onclick = () => {
+        const mo = $('bc-panel').classList.toggle('open');
+        $('bc-box').classList.toggle('nl-open', mo);
+        if (mo) chonNgay($('bc-date').value || homNay());
+    };
+    $('bc-date').onchange = () => chonNgay($('bc-date').value);
+    $('bc-gom').onchange = ve;
+    $('bc-today').onclick = () => chonNgay(homNay());
+    $('bc-list').onclick = e => { if (e.target.dataset.ngay) chonNgay(e.target.dataset.ngay); };
+
+    $('bc-save').onclick = () => {
+        const ngay = $('bc-date').value;
+        let d = soLieu();
+        if (!d) { alert('Chỉ lập số liệu mới cho ngày hôm nay.'); return; }
+        if (so[ngay] && ngay === homNay() && confirm('Ngày này đã lưu.\nOK: cập nhật lại số liệu theo danh sách hiện tại.\nCancel: giữ số cũ, chỉ sửa ghi chú.')) {
+            const cu = so[ngay];
+            delete so[ngay];
+            d = soLieu();
+            so[ngay] = cu;
+        }
+        database.ref('bao_cao/' + ngay).set({ tong: d.tong, bv: d.bv, nguoi: $('bc-nguoi').value.trim(), ghi_chu: $('bc-note').value.trim() })
+            .then(() => alert('Đã lưu vào sổ.'))
+            .catch(e => alert('Không lưu được: ' + e.message));
+    };
+
+    $('bc-excel').onclick = () => {
+        const d = soLieu(), ngay = $('bc-date').value;
+        if (!d) { alert('Ngày này chưa lưu báo cáo.'); return; }
+        const [y, m, ng] = ngay.split('-');
+        const t = ['', '', '', '', ''];
+        const rows = [['BÁO CÁO QUÂN SỐ Y TẾ', ...t], [`Ngày ${ng} tháng ${m} năm ${y}`, ...t], DAU1, d.tong, DAU2, d.bv,
+            ['Ghi chú: ' + $('bc-note').value, ...t], [], ['', '', '', 'Người báo cáo', '', ''], [], [], ['', '', '', $('bc-nguoi').value, '', '']];
+        const ws = XLSX.utils.aoa_to_sheet(rows);
+        const net = { style: 'thin', color: { rgb: '000000' } };
+        rows.forEach((_, r) => {
+            for (let c = 0; c < 6; c++) {
+                const o = XLSX.utils.encode_cell({ r, c });
+                if (!ws[o]) ws[o] = { t: 's', v: '' };
+                ws[o].s = {
+                    font: { name: 'Times New Roman', sz: r === 0 ? 14 : 12, bold: [0, 2, 4, 8, 11].includes(r), italic: r === 1 },
+                    alignment: { horizontal: r === 6 ? 'left' : 'center', vertical: r === 6 ? 'top' : 'center', wrapText: true }
+                };
+                if (r >= 2 && r <= 6) ws[o].s.border = { top: net, bottom: net, left: net, right: net };
+            }
+        });
+        ws['!merges'] = [[0, 0, 5], [1, 0, 5], [6, 0, 5], [8, 3, 5], [11, 3, 5]].map(([r, a, b]) => ({ s: { r, c: a }, e: { r, c: b } }));
+        ws['!cols'] = [{ wch: 22 }, { wch: 9 }, { wch: 9 }, { wch: 16 }, { wch: 9 }, { wch: 9 }];
+        ws['!rows'] = [{ hpt: 22 }, { hpt: 18 }, { hpt: 32 }, { hpt: 24 }, { hpt: 32 }, { hpt: 24 }, { hpt: 48 }];
+        ws['!margins'] = { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 };
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Bao cao quan so');
+        XLSX.writeFile(wb, 'Bao_cao_quan_so_' + vn(ngay).replace(/\//g, '-') + '.xlsx');
+    };
+
+    database.ref('bao_cao').on('value', snap => { so = snap.val() || {}; ve(); });
+    database.ref('patients').on('value', () => ve());
+})();
+</script>
 </body>
 </html>
