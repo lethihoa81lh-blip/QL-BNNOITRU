@@ -1242,7 +1242,10 @@ function searchPatient() {
 @media (max-width:480px){.stats-wrapper{grid-template-columns:repeat(6,minmax(0,1fr));gap:3px}.stat-box{padding:6px 1px}.stat-box h4{font-size:7.5px}}
 #bc-table{overflow-x:auto;margin-bottom:8px}
 #bc-table table{width:100%;table-layout:fixed}
-#bc-table th,#bc-table td{width:auto;min-width:0;max-width:none;text-align:center;padding:5px 3px;white-space:normal}
+#bc-table th,#bc-table td{width:auto!important;min-width:0!important;max-width:none!important;text-align:center!important;padding:8px 2px;white-space:normal!important;border:1px solid #c5d3e8}
+#bc-table th{background:#3f577a;color:#fff;font-size:11px}
+#bc-table td{background:#fff;font-size:15px;font-weight:700}
+#bc-table td.bc-ten{background:#eef1f6;color:#2c3e50;font-size:11px;text-align:left!important;padding-left:6px}
 </style>
 <script>
 (function () {
@@ -1264,7 +1267,6 @@ function searchPatient() {
             <div><label>Người báo cáo</label><input type="text" id="bc-nguoi"></div>
             <div style="grid-column:1/-1"><label>Ghi chú</label><input type="text" id="bc-note"></div>
         </div>
-        <label style="font-size:12px;display:block;margin-bottom:6px"><input type="checkbox" id="bc-gom" checked> Tổng quân số gồm cả người chuyển viện</label>
         <div id="bc-table"></div>
         <button class="nl-btn add" type="button" id="bc-save">Lưu vào sổ</button>
         <button class="nl-btn exp" type="button" id="bc-excel" style="float:right">Xuất Excel</button>
@@ -1286,16 +1288,17 @@ function searchPatient() {
         if (so[ngay]) return so[ngay];
         if (ngay !== homNay()) return null;
         const bv = patientsData.filter(p => p.trang_thai === 'Chuyển viện');
-        const tong = patientsData.filter(p => p.trang_thai === 'Nằm viện').concat($('bc-gom').checked ? bv : []);
+        const tong = patientsData.filter(p => p.trang_thai === 'Nằm viện');
         return { tong: dem(tong), bv: dem(bv) };
     }
-    const DAU1 = ['Tổng quân số', 'Nam', 'Nữ', 'Tổng trên 60t', 'Nam', 'Nữ'];
-    const DAU2 = ['Giường lưu bệnh viện', 'Nam', 'Nữ', 'Tổng trên 60t', 'Nam', 'Nữ'];
+    const dong = d => [['Tổng quân số (đang điều trị)', ...d.tong], ['Giường lưu bệnh viện (chuyển viện)', ...d.bv]];
     function ve() {
         const d = soLieu();
-        const hang = (a, t) => '<tr>' + a.map(x => `<${t}>${x}</${t}>`).join('') + '</tr>';
         $('bc-table').innerHTML = d
-            ? '<table>' + hang(DAU1, 'th') + hang(d.tong, 'td') + hang(DAU2, 'th') + hang(d.bv, 'td') + '</table>'
+            ? '<table><tr><th rowspan="2" style="width:32%!important">Nội dung</th><th colspan="3">Chung</th><th colspan="3">Từ 60 tuổi trở lên</th></tr>'
+              + '<tr>' + ['Tổng', 'Nam', 'Nữ', 'Tổng', 'Nam', 'Nữ'].map(x => `<th>${x}</th>`).join('') + '</tr>'
+              + dong(d).map(h => `<tr><td class="bc-ten">${h[0]}</td>` + h.slice(1).map(x => `<td>${Number(x) || 0}</td>`).join('') + '</tr>').join('')
+              + '</table>'
             : '<p style="font-size:12px">Ngày này chưa lưu báo cáo.</p>';
         $('bc-list').innerHTML = Object.keys(so).sort().reverse().slice(0, 31)
             .map(k => `<button type="button" class="nl-btn cancel" style="margin:2px" data-ngay="${esc(k)}">${esc(vn(k))}</button>`).join('');
@@ -1314,7 +1317,6 @@ function searchPatient() {
         if (mo) chonNgay($('bc-date').value || homNay());
     };
     $('bc-date').onchange = () => chonNgay($('bc-date').value);
-    $('bc-gom').onchange = ve;
     $('bc-today').onclick = () => chonNgay(homNay());
     $('bc-list').onclick = e => { if (e.target.dataset.ngay) chonNgay(e.target.dataset.ngay); };
 
@@ -1337,26 +1339,40 @@ function searchPatient() {
         const d = soLieu(), ngay = $('bc-date').value;
         if (!d) { alert('Ngày này chưa lưu báo cáo.'); return; }
         const [y, m, ng] = ngay.split('-');
-        const t = ['', '', '', '', ''];
-        const rows = [['BÁO CÁO QUÂN SỐ Y TẾ', ...t], [`Ngày ${ng} tháng ${m} năm ${y}`, ...t], DAU1, d.tong, DAU2, d.bv,
-            ['Ghi chú: ' + $('bc-note').value, ...t], [], ['', '', '', 'Người báo cáo', '', ''], [], [], ['', '', '', $('bc-nguoi').value, '', '']];
+        const hang = (...a) => a.concat(Array(7 - a.length).fill(''));
+        const rows = [
+            hang('TRUNG TÂM BẢO TRỢ XÃ HỘI TÂN HIỆP'), hang('PHÒNG Y TẾ'), hang(),
+            hang('BÁO CÁO QUÂN SỐ Y TẾ'), hang(`Ngày ${ng} tháng ${m} năm ${y}`), hang(),
+            ['Nội dung', 'Chung', '', '', 'Từ 60 tuổi trở lên', '', ''],
+            ['', 'Tổng', 'Nam', 'Nữ', 'Tổng', 'Nam', 'Nữ'],
+            ...dong(d),
+            hang('Ghi chú: ' + $('bc-note').value), hang(),
+            hang('', '', '', '', 'Người báo cáo'), hang(), hang(), hang(),
+            hang('', '', '', '', $('bc-nguoi').value)
+        ];
         const ws = XLSX.utils.aoa_to_sheet(rows);
         const net = { style: 'thin', color: { rgb: '000000' } };
         rows.forEach((_, r) => {
-            for (let c = 0; c < 6; c++) {
+            for (let c = 0; c < 7; c++) {
                 const o = XLSX.utils.encode_cell({ r, c });
                 if (!ws[o]) ws[o] = { t: 's', v: '' };
+                const trai = r === 10 || ((r === 8 || r === 9) && c === 0);
                 ws[o].s = {
-                    font: { name: 'Times New Roman', sz: r === 0 ? 14 : 12, bold: [0, 2, 4, 8, 11].includes(r), italic: r === 1 },
-                    alignment: { horizontal: r === 6 ? 'left' : 'center', vertical: r === 6 ? 'top' : 'center', wrapText: true }
+                    font: { name: 'Times New Roman', sz: r === 3 ? 16 : (r === 8 || r === 9) && c > 0 ? 14 : 12,
+                            bold: [1, 3, 6, 7, 12, 16].includes(r) || ((r === 8 || r === 9) && c > 0), italic: r === 4 },
+                    alignment: { horizontal: trai ? 'left' : 'center', vertical: r === 10 ? 'top' : 'center', wrapText: true }
                 };
-                if (r >= 2 && r <= 6) ws[o].s.border = { top: net, bottom: net, left: net, right: net };
+                if (r >= 6 && r <= 10) ws[o].s.border = { top: net, bottom: net, left: net, right: net };
+                if (r === 6 || r === 7) ws[o].s.fill = { fgColor: { rgb: 'D9D9D9' } };
             }
         });
-        ws['!merges'] = [[0, 0, 5], [1, 0, 5], [6, 0, 5], [8, 3, 5], [11, 3, 5]].map(([r, a, b]) => ({ s: { r, c: a }, e: { r, c: b } }));
-        ws['!cols'] = [{ wch: 22 }, { wch: 9 }, { wch: 9 }, { wch: 16 }, { wch: 9 }, { wch: 9 }];
-        ws['!rows'] = [{ hpt: 22 }, { hpt: 18 }, { hpt: 32 }, { hpt: 24 }, { hpt: 32 }, { hpt: 24 }, { hpt: 48 }];
+        const gop = (r1, c1, r2, c2) => ({ s: { r: r1, c: c1 }, e: { r: r2, c: c2 } });
+        ws['!merges'] = [gop(0, 0, 0, 3), gop(1, 0, 1, 3), gop(3, 0, 3, 6), gop(4, 0, 4, 6), gop(6, 0, 7, 0),
+            gop(6, 1, 6, 3), gop(6, 4, 6, 6), gop(10, 0, 10, 6), gop(12, 4, 12, 6), gop(16, 4, 16, 6)];
+        ws['!cols'] = [{ wch: 28 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 9 }];
+        ws['!rows'] = [{}, {}, {}, { hpt: 26 }, { hpt: 18 }, {}, { hpt: 24 }, { hpt: 22 }, { hpt: 36 }, { hpt: 36 }, { hpt: 60 }];
         ws['!margins'] = { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 };
+        ws['!pageSetup'] = { paperSize: 9, orientation: 'portrait', fitToWidth: 1, fitToHeight: 0 };
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, 'Bao cao quan so');
         XLSX.writeFile(wb, 'Bao_cao_quan_so_' + vn(ngay).replace(/\//g, '-') + '.xlsx');
