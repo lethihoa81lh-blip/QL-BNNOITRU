@@ -396,6 +396,7 @@ Nữ: <span id="detail-age-nu">0</span>)
             <div class="form-group">
                 <label>Số đợt điều trị (Hiện tại):</label>
                 <input type="number" id="p-sodot" value="1" min="1" onchange="toggleLoteFields()" />
+                <button type="button" id="btn-new-dot" onclick="addNewDot()" style="display:none; margin-top:5px; padding:6px 12px; border:none; border-radius:4px; background:#007bff; color:#fff; font-size:12px; font-weight:600; cursor:pointer;">+ Thêm đợt mới</button>
                 <div id="dot-notice" style="display:none; font-size:11px; margin-top:3px; color:#0b6e4f; line-height:1.4;"></div>
             </div>
             
@@ -724,7 +725,15 @@ ngayVeK = (lastDot.ngay_ve_khu === "—") ? "" : (lastDot.ngay_ve_khu || "");
             document.getElementById('detailModal').style.display = 'flex';
         }
 
+        function addNewDot() {
+            const p = patientsData.find(item => item.id === parseInt(document.getElementById('p-id').value));
+            if (!p) return;
+            document.getElementById('p-sodot').value = (getMaxDot(p) || 0) + 1;
+            toggleLoteFields();
+        }
+
         function openAddModal() {
+            document.getElementById('btn-new-dot').style.display = 'none';
             document.getElementById('modal-title').innerText = "THÊM BỆNH NHÂN MỚI";
             document.getElementById('p-id').value = "";
             document.getElementById('p-hoten').value = "";
@@ -760,22 +769,13 @@ ngayVeK = (lastDot.ngay_ve_khu === "—") ? "" : (lastDot.ngay_ve_khu || "");
             const lastDot = getLastDot(p);
             const lastNum = getMaxDot(p) || 1;
 
-            if (isPatientDischarged(p)) {
-                // Đã xuất viện / chuyển viện -> tự chuyển sang đợt mới
-                const nextNum = lastNum + 1;
-                document.getElementById('p-sodot').value = nextNum;
-                document.getElementById('lbl-dot-num').innerText = nextNum;
-                fillDotFields(p, nextNum);
-                document.getElementById('p-trangthai').value = "Nằm viện";
-                //showDotNotice(`🔄 Bệnh nhân đã kết thúc <b>đợt ${lastNum}</b> → tự chuyển sang <b>đợt ${nextNum}</b>, Ngày nhập trung tâm được giữ nguyên, chỉ cần nhập ngày nhập trạm xá và thông tin đợt mới. Muốn sửa đợt cũ: đổi số đợt về số tương ứng.`);
-            } else {
-                // Đang điều trị -> sửa đúng đợt hiện tại
-                document.getElementById('p-sodot').value = lastNum;
-                document.getElementById('lbl-dot-num').innerText = lastNum;
-                fillDotFields(p, lastNum);
-                document.getElementById('p-trangthai').value = p.trang_thai;
-                showDotNotice(`Đang cập nhật <b>đợt ${lastNum}</b>.`);
-            }
+            // Luôn mở đợt hiện tại; đợt mới chỉ tạo khi bấm "+ Thêm đợt mới"
+            document.getElementById('p-sodot').value = lastNum;
+            document.getElementById('lbl-dot-num').innerText = lastNum;
+            fillDotFields(p, lastNum);
+            document.getElementById('p-trangthai').value = p.trang_thai;
+            showDotNotice(`Đang cập nhật <b>đợt ${lastNum}</b>.`);
+            document.getElementById('btn-new-dot').style.display = 'inline-block';
 
             document.getElementById('formModal').style.display = 'flex';
         }
@@ -1291,7 +1291,7 @@ function searchPatient() {
         const tong = patientsData.filter(p => p.trang_thai === 'Nằm viện');
         return { tong: dem(tong), bv: dem(bv) };
     }
-    const dong = d => [['Tổng quân số (đang điều trị)', ...d.tong], ['Giường lưu bệnh viện (chuyển viện)', ...d.bv]];
+    const dong = d => [['Tổng quân số', ...d.tong], ['Giường lưu bệnh viện', ...d.bv]];
     function ve() {
         const d = soLieu();
         $('bc-table').innerHTML = d
