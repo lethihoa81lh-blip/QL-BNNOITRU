@@ -1012,6 +1012,13 @@ function exportDangDieuTri() {
     tieuDe("BỆNH NHÂN NẰM VIỆN", 13);
     bang(namVien);
 
+    rows.push([]);
+    const kyTen = rows.length;
+    rows.push(["Trưởng ca trực", "", "", "Điều dưỡng thực hiện", "", ""]);
+    merges.push({ s: { r: kyTen, c: 0 }, e: { r: kyTen, c: 1 } }, { s: { r: kyTen, c: 3 }, e: { r: kyTen, c: 5 } });
+    styles[kyTen] = () => ({ font: chu({ bold: true, sz: 12 }), alignment: { horizontal: "center", vertical: "center" } });
+    rows.push([], [], [], []); // chỗ ký và ghi họ tên
+
     const ws = XLSX.utils.aoa_to_sheet(rows);
     styles.forEach((kieu, r) => {
         if (!kieu) return;
@@ -1025,7 +1032,7 @@ function exportDangDieuTri() {
     ws["!rows"] = heights;
     // Tổng 85 ký tự -> vừa gọn khổ giấy A4 dọc
     ws["!cols"] = [{ wch: 5 }, { wch: 22 }, { wch: 9 }, { wch: 8 }, { wch: 13 }, { wch: 28 }];
-    ws["!margins"] = { left: 0.3, right: 0.3, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 };
+    ws["!margins"] = { left: 1.0, right: 0.25, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 };
     ws["!pageSetup"] = { paperSize: 9, orientation: "portrait", fitToWidth: 1, fitToHeight: 0 };
 
     const wb = XLSX.utils.book_new();
@@ -1359,7 +1366,7 @@ function searchPatient() {
                 const trai = r === 10 || ((r === 8 || r === 9) && c === 0);
                 ws[o].s = {
                     font: { name: 'Times New Roman', sz: r === 3 ? 16 : (r === 8 || r === 9) && c > 0 ? 14 : 12,
-                            bold: [1, 3, 6, 7, 12, 16].includes(r) || ((r === 8 || r === 9) && c > 0), italic: r === 4 },
+                            bold: [1, 3, 6, 7, 12, 16].includes(r) || ((r === 8 || r === 9) && c === 0), italic: r === 4 },
                     alignment: { horizontal: trai ? 'left' : 'center', vertical: r === 10 ? 'top' : 'center', wrapText: true }
                 };
                 if (r >= 6 && r <= 10) ws[o].s.border = { top: net, bottom: net, left: net, right: net };
