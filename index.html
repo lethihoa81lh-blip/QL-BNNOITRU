@@ -936,6 +936,34 @@ const trang_thai_tu_dong = document.getElementById('p-trangthai').value;
             document.getElementById(modalId).style.display = 'none';
         }
 
+// Lưu file Excel đã cài sẵn khổ A4 dọc, co vừa 1 trang ngang
+function luuA4(wb, ten) {
+    try {
+        const zip = XLSX.CFB.read(new Uint8Array(XLSX.write(wb, { type: "array", bookType: "xlsx" })), { type: "array" });
+        zip.FullPaths.forEach((path, i) => {
+            if (!/worksheets\/sheet\d+\.xml$/.test(path)) return;
+            const f = zip.FileIndex[i];
+            let x = new TextDecoder().decode(new Uint8Array(f.content));
+            x = x.replace(/<sheetPr[^>]*\/>|<sheetPr[^>]*>.*?<\/sheetPr>/, "")
+                 .replace(/(<worksheet[^>]*>)/, '$1<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>');
+            const trang = '<pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/>';
+            if (x.includes("<pageMargins")) x = x.replace(/<pageMargins[^>]*\/>/, "$&" + trang);
+            else x = x.replace(/<ignoredErrors|<\/worksheet>/, '<pageMargins left="0.7" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/>' + trang + "$&");
+            f.content = new TextEncoder().encode(x);
+            f.size = f.content.length;
+        });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([new Uint8Array(XLSX.CFB.write(zip, { fileType: "zip", type: "array" }))]));
+        a.download = ten;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+    } catch (e) {
+        console.error(e);
+        XLSX.writeFile(wb, ten);
+    }
+}
+
 function exportDangDieuTri() {
     const noiTru = patientsData.filter(p => p.trang_thai === "Nằm viện");
     const namVien = patientsData.filter(p => p.trang_thai === "Chuyển viện");
@@ -1033,11 +1061,10 @@ function exportDangDieuTri() {
     // Tổng 85 ký tự -> vừa gọn khổ giấy A4 dọc
     ws["!cols"] = [{ wch: 5 }, { wch: 22 }, { wch: 9 }, { wch: 8 }, { wch: 13 }, { wch: 28 }];
     ws["!margins"] = { left: 1.0, right: 0.25, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 };
-    ws["!pageSetup"] = { paperSize: 9, orientation: "portrait", fitToWidth: 1, fitToHeight: 0 };
 
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Noi tru");
-    XLSX.writeFile(wb, "Danh_sach_noi_tru_" + ngay.replace(/\//g, "-") + ".xlsx");
+    luuA4(wb, "Danh_sach_noi_tru_" + ngay.replace(/\//g, "-") + ".xlsx");
 }
 function searchPatient() {
     searchText = document.getElementById('search-name')
@@ -1223,7 +1250,7 @@ function searchPatient() {
         XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summary), 'Tong hop theo DD');
         XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(detail), 'Chi tiet');
         const f = $('nl-from').value || 'all', t = $('nl-to').value || 'all';
-        XLSX.writeFile(wb, 'Thong_ke_dieu_duong_' + f + '_den_' + t + '.xlsx');
+        luuA4(wb, 'Thong_ke_dieu_duong_' + f + '_den_' + t + '.xlsx');
     };
 
     // Lắng nghe dữ liệu realtime (nhánh riêng, không đụng 'patients')
@@ -1379,10 +1406,9 @@ function searchPatient() {
         ws['!cols'] = [{ wch: 28 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 9 }];
         ws['!rows'] = [{}, {}, {}, { hpt: 26 }, { hpt: 18 }, {}, { hpt: 24 }, { hpt: 22 }, { hpt: 36 }, { hpt: 36 }, { hpt: 60 }];
         ws['!margins'] = { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 };
-        ws['!pageSetup'] = { paperSize: 9, orientation: 'portrait', fitToWidth: 1, fitToHeight: 0 };
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, 'Bao cao quan so');
-        XLSX.writeFile(wb, 'Bao_cao_quan_so_' + vn(ngay).replace(/\//g, '-') + '.xlsx');
+        luuA4(wb, 'Bao_cao_quan_so_' + vn(ngay).replace(/\//g, '-') + '.xlsx');
     };
 
     database.ref('bao_cao').on('value', snap => { so = snap.val() || {}; ve(); });
